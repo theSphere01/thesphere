@@ -10,7 +10,7 @@ import { hexToRgba, getAgeLabel } from "@/lib/utils";
 import { getEgyptDateString } from "@/lib/dates";
 import { StationCard } from "@/components/lands/station-card";
 import { PhotoGallery } from "@/components/lands/photo-gallery";
-import { getActiveProfileSession } from "@/lib/profile-session";
+import { getActiveProfileSession, getProfileAuthHeaders } from "@/lib/profile-session";
 
 interface LandPageProps {
   params: Promise<{ slug: string }>;
@@ -88,7 +88,9 @@ export default function LandPage({ params }: LandPageProps) {
 
     async function loadBooking() {
       try {
-        const res = await fetch(`/api/bookings?profile_id=${profileId}&date=${getEgyptDateString()}`);
+        const res = await fetch(`/api/bookings?profile_id=${profileId}&date=${getEgyptDateString()}`, {
+          headers: getProfileAuthHeaders(profileId),
+        });
         const json = await res.json() as { data?: LandBooking[] };
         if (res.ok && json.data) {
           setBooking(json.data.find((item) => item.land_id === landId) ?? null);
@@ -108,7 +110,7 @@ export default function LandPage({ params }: LandPageProps) {
     try {
       const res = await fetch("/api/bookings", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getProfileAuthHeaders(profileId) },
         body: JSON.stringify({ profile_id: profileId, land_id: landId }),
       });
       const json = await res.json() as { data?: LandBooking; error?: string };

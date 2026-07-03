@@ -4,6 +4,7 @@ import { handleRouteError } from "@/lib/auth/handle-error";
 import { getParentLoginBundle, ParentLoginError } from "@/lib/auth/parent-login";
 import { verifyOtpHash } from "@/lib/auth/otp";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const schema = z.object({
   phone: z.string().min(8).max(32),
@@ -16,8 +17,18 @@ const MAX_OTP_ATTEMPTS = 5;
 // verified parent phone/email pair.
 export async function POST(req: NextRequest) {
   try {
+    const ipLimit = checkRateLimit(req, "otp-verify-ip", { limit: 30, windowMs: 60 * 60 * 1000 });
+    if (ipLimit.limited) return rateLimitResponse(ipLimit);
+
     const { phone, code } = schema.parse(await req.json());
     const { normalizedPhone, loginProfiles } = await getParentLoginBundle(phone);
+    const phoneLimit = checkRateLimit(req, "otp-verify-phone", {
+      limit: 12,
+      windowMs: 60 * 60 * 1000,
+      key: normalizedPhone,
+    });
+    if (phoneLimit.limited) return rateLimitResponse(phoneLimit);
+
     const supabase = createAdminClient();
 
     const { data: otp, error } = await supabase

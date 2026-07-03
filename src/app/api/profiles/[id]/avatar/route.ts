@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireProfileAccess } from "@/lib/auth/profile-access";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { handleRouteError } from "@/lib/auth/handle-error";
+import { validateImageUpload } from "@/lib/uploads/images";
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 export async function POST(
   req: NextRequest,
@@ -7,6 +13,14 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
+    requireProfileAccess(req, id);
+    const limit = checkRateLimit(req, "avatar-upload", {
+      limit: 10,
+      windowMs: 60 * 60 * 1000,
+      key: id,
+    });
+    if (limit.limited) return rateLimitResponse(limit);
+
     const supabase = createAdminClient();
 
     const formData = await req.formData();
@@ -14,15 +28,18 @@ export async function POST(
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
+    const image = validateImageUpload(file, { label: "Avatar image", maxBytes: MAX_AVATAR_BYTES });
+    if (!image.ok) {
+      return NextResponse.json({ error: image.error }, { status: image.status });
+    }
 
-    const ext = file.name.split(".").pop() ?? "jpg";
-    const path = `avatars/${id}/avatar.${ext}`;
+    const path = `avatars/${id}/avatar.${image.extension}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await supabase.storage
       .from("sphere-media")
       .upload(path, buffer, {
-        contentType: file.type,
+        contentType: image.contentType,
         upsert: true,
       });
 
@@ -43,7 +60,6 @@ export async function POST(
 
     return NextResponse.json({ data: { avatar_url: avatarUrl } });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Upload failed";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleRouteError(err);
   }
 }

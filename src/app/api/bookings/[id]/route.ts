@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireProfileAccess } from "@/lib/auth/profile-access";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { handleRouteError } from "@/lib/auth/handle-error";
 
 const cancelSchema = z.object({
   profile_id: z.string().uuid(),
@@ -18,6 +21,13 @@ export async function DELETE(
     if (!parsed.success) {
       return NextResponse.json({ error: "Valid profile_id is required" }, { status: 400 });
     }
+    requireProfileAccess(req, parsed.data.profile_id);
+    const limit = checkRateLimit(req, "booking-delete", {
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+      key: parsed.data.profile_id,
+    });
+    if (limit.limited) return rateLimitResponse(limit);
 
     const supabase = createAdminClient();
     const { data: booking, error: lookupError } = await supabase
@@ -44,7 +54,6 @@ export async function DELETE(
     if (error) throw error;
     return NextResponse.json({ data: { cancelled: true } });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Could not cancel booking";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleRouteError(err);
   }
 }

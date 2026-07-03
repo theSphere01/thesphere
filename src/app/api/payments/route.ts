@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/auth/guards";
 import { handleRouteError } from "@/lib/auth/handle-error";
 import { getPaymentProvider } from "@/lib/payments";
+import { requireProfileAccess } from "@/lib/auth/profile-access";
 
 const CreateSchema = z.object({
   amount: z.number().positive(),
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
       if (!parsed.success) {
         return NextResponse.json({ error: "Valid profile_id is required" }, { status: 400 });
       }
+      requireProfileAccess(req, parsed.data.profile_id);
 
       let query = supabase
         .from("payments")

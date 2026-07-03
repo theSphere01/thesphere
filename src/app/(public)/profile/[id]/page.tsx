@@ -7,7 +7,7 @@ import { Copy, MapPin, Zap, Trophy } from "lucide-react";
 import BadgeGrid from "@/components/badges/badge-grid";
 import { generateInitials, formatPoints, getRankColor, getRankSuffix } from "@/lib/utils";
 import type { Profile, ProfileBadge, DiscountCode } from "@/lib/types";
-import { setActiveProfileSession } from "@/lib/profile-session";
+import { getProfileAuthHeaders, setActiveProfileSession } from "@/lib/profile-session";
 
 interface ProfilePageData {
   profile: Profile;
@@ -62,7 +62,7 @@ export default function ProfilePage() {
     if (!id) return;
     async function load() {
       try {
-        const res = await fetch(`/api/profiles/${id}`);
+        const res = await fetch(`/api/profiles/${id}`, { headers: getProfileAuthHeaders(id) });
         const json = await res.json() as { data?: ProfilePageData; error?: string };
         if (!res.ok || json.error) throw new Error(json.error ?? "Profile not found");
         setData(json.data!);

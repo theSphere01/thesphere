@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireProfileAccess } from "@/lib/auth/profile-access";
+import { handleRouteError } from "@/lib/auth/handle-error";
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,6 +16,7 @@ export async function GET(req: NextRequest) {
     // Today's discount codes for this profile
     let discountCodes: unknown[] = [];
     if (profileId) {
+      requireProfileAccess(req, profileId);
       const { data } = await supabase
         .from("discount_codes")
         .select("*")
@@ -85,7 +88,6 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to fetch offers";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleRouteError(err);
   }
 }

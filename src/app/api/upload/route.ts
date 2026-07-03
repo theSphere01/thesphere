@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth/guards";
 import { handleRouteError } from "@/lib/auth/handle-error";
+import { createImageStoragePath, validateImageUpload } from "@/lib/uploads/images";
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,13 +16,17 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = createAdminClient();
-    const ext = file.name.split(".").pop() ?? "bin";
-    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const image = validateImageUpload(file, { label: "Upload" });
+    if (!image.ok) {
+      return NextResponse.json({ error: image.error }, { status: image.status });
+    }
+
+    const path = createImageStoragePath(folder, image.extension);
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await supabase.storage
       .from("sphere-media")
-      .upload(path, buffer, { contentType: file.type, upsert: false });
+      .upload(path, buffer, { contentType: image.contentType, upsert: false });
 
     if (uploadError) throw uploadError;
 

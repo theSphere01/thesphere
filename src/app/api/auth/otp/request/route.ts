@@ -5,6 +5,7 @@ import { getParentLoginBundle, maskEmail, ParentLoginError } from "@/lib/auth/pa
 import { generateOtpCode, hashOtp } from "@/lib/auth/otp";
 import { BrevoEmailError, sendParentOtpEmail } from "@/lib/email/brevo-email";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const schema = z.object({ phone: z.string().min(8).max(32) });
 const OTP_SEND_TIMEOUT_MS = 12_000;
@@ -65,8 +66,18 @@ function isEmailConfigurationError(error: unknown) {
 // email captured during registration for that same phone.
 export async function POST(req: NextRequest) {
   try {
+    const ipLimit = checkRateLimit(req, "otp-request-ip", { limit: 12, windowMs: 60 * 60 * 1000 });
+    if (ipLimit.limited) return rateLimitResponse(ipLimit);
+
     const { phone } = schema.parse(await req.json());
     const { email, normalizedPhone, loginProfiles } = await getParentLoginBundle(phone);
+    const phoneLimit = checkRateLimit(req, "otp-request-phone", {
+      limit: 5,
+      windowMs: 60 * 60 * 1000,
+      key: normalizedPhone,
+    });
+    if (phoneLimit.limited) return rateLimitResponse(phoneLimit);
+
     const supabase = createAdminClient();
     const now = new Date();
     const recentCutoff = new Date(now.getTime() - OTP_COOLDOWN_SECONDS * 1000).toISOString();

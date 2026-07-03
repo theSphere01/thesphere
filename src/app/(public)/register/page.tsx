@@ -103,7 +103,10 @@ export default function RegisterPage() {
           parent_email: form.parent_email.trim().toLowerCase(),
         }),
       });
-      const json = await res.json() as { data?: { id: string; name: string; token?: string }; error?: string };
+      const json = await res.json() as {
+        data?: { id: string; name: string; token?: string; access_token?: string };
+        error?: string;
+      };
       if (!res.ok || json.error) throw new Error(json.error ?? "Registration failed");
 
       const id = json.data!.id;
@@ -111,7 +114,11 @@ export default function RegisterPage() {
       setProfileId(id);
       setToken(tk);
       setChildName(json.data!.name ?? form.child_name);
-      setActiveProfileSession({ id, name: json.data!.name ?? form.child_name });
+      setActiveProfileSession({
+        id,
+        name: json.data!.name ?? form.child_name,
+        accessToken: json.data!.access_token,
+      });
       setStep("wristband");
 
       // Web NFC (writing the signed token to the tag) only works on Chrome for

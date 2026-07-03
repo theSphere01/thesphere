@@ -8,6 +8,14 @@ export function handleRouteError(error: unknown): NextResponse {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
 
+  if (typeof error === "object" && error !== null && "status" in error) {
+    const status = Number((error as { status?: unknown }).status);
+    const message = error instanceof Error ? error.message : "Request failed";
+    if (status >= 400 && status < 500) {
+      return NextResponse.json({ error: message }, { status });
+    }
+  }
+
   if (error instanceof ZodError) {
     return NextResponse.json(
       { error: "Invalid request body", details: error.flatten() },

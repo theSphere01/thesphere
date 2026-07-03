@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { issueWristbandToken } from "@/lib/nfc/token";
 import { normalizePhone, phoneSearchVariants } from "@/lib/phone";
 import { normalizeEmail } from "@/lib/auth/parent-login";
+import { issueProfileAccessToken } from "@/lib/auth/profile-access";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const schema = z.object({
   child_name:   z.string().min(1).max(100),
@@ -19,6 +21,9 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const limit = checkRateLimit(req, "register", { limit: 8, windowMs: 60 * 60 * 1000 });
+    if (limit.limited) return rateLimitResponse(limit);
+
     const body = await req.json();
     const data = schema.parse(body);
     const parentPhone = normalizePhone(data.parent_phone);
@@ -82,7 +87,14 @@ export async function POST(req: NextRequest) {
     if (data.nfc_uid) wristbandInsert.nfc_uid = data.nfc_uid;
     await supabase.from("wristbands").insert(wristbandInsert);
 
-    return NextResponse.json({ data: { id: profile.id, name: profile.name, token } });
+    return NextResponse.json({
+      data: {
+        id: profile.id,
+        name: profile.name,
+        token,
+        access_token: issueProfileAccessToken(profile.id),
+      },
+    });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });

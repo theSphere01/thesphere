@@ -3,6 +3,9 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEgyptDateString } from "@/lib/dates";
 import { LANDS } from "@/lib/constants";
+import { requireProfileAccess } from "@/lib/auth/profile-access";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { handleRouteError } from "@/lib/auth/handle-error";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -75,6 +78,7 @@ export async function GET(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Valid profile_id is required" }, { status: 400 });
     }
+    requireProfileAccess(req, parsed.data.profile_id);
 
     const date = parsed.data.date ?? getEgyptDateString();
     const supabase = createAdminClient();
@@ -89,8 +93,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     return NextResponse.json({ data: withLandDetails((data ?? []) as BookingRecord[]) });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to load bookings";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleRouteError(err);
   }
 }
 
@@ -101,6 +104,13 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid booking" }, { status: 400 });
     }
+    requireProfileAccess(req, parsed.data.profile_id);
+    const limit = checkRateLimit(req, "booking-write", {
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+      key: parsed.data.profile_id,
+    });
+    if (limit.limited) return rateLimitResponse(limit);
 
     const land = LANDS.find((item) => item.id === parsed.data.land_id);
     if (!land) {
@@ -163,7 +173,6 @@ export async function POST(req: NextRequest) {
     if (error) throw error;
     return NextResponse.json({ data: withLandDetails([data as BookingRecord])[0] }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Booking failed";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleRouteError(err);
   }
 }

@@ -10,7 +10,12 @@ import {
 } from "lucide-react";
 import type { LeaderboardEntry } from "@/lib/types";
 import { generateInitials, getRankColor } from "@/lib/utils";
-import { clearActiveProfileSession, getActiveProfileSession, setActiveProfileSession } from "@/lib/profile-session";
+import {
+  clearActiveProfileSession,
+  getActiveProfileSession,
+  getProfileAuthHeaders,
+  setActiveProfileSession,
+} from "@/lib/profile-session";
 
 interface DashboardProfile {
   id: string;
@@ -108,7 +113,8 @@ export default function DashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const activeProfile = getActiveProfileSession();
-    if (!activeProfile) {
+    if (!activeProfile?.accessToken) {
+      clearActiveProfileSession();
       router.replace("/login");
       return;
     }
@@ -119,12 +125,13 @@ export default function DashboardPage() {
     if (!profileId) return;
     async function load() {
       try {
+        const authHeaders = getProfileAuthHeaders(profileId);
         const [profileRes, offersRes, lbRes, bookingsRes, paymentsRes] = await Promise.all([
-          fetch(`/api/profiles/${profileId}`),
-          fetch(`/api/offers/today?profile_id=${profileId}`),
+          fetch(`/api/profiles/${profileId}`, { headers: authHeaders }),
+          fetch(`/api/offers/today?profile_id=${profileId}`, { headers: authHeaders }),
           fetch("/api/leaderboard?type=season"),
-          fetch(`/api/bookings?profile_id=${profileId}`),
-          fetch(`/api/payments?profile_id=${profileId}`),
+          fetch(`/api/bookings?profile_id=${profileId}`, { headers: authHeaders }),
+          fetch(`/api/payments?profile_id=${profileId}`, { headers: authHeaders }),
         ]);
         const [profileJson, offersJson, lbJson, bookingsJson, paymentsJson] = await Promise.all([
           profileRes.json() as Promise<{ data?: { profile: DashboardProfile } }>,

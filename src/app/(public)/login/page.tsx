@@ -18,6 +18,7 @@ interface FoundProfile {
   current_streak: number;
   visit_count: number;
   lands_count: number;
+  access_token: string;
 }
 
 type OtpRequestData =
@@ -202,7 +203,7 @@ export default function LoginPage() {
 
   function handleConfirm() {
     if (!profile) return;
-    setActiveProfileSession({ id: profile.id, name: profile.name });
+    setActiveProfileSession({ id: profile.id, name: profile.name, accessToken: profile.access_token });
     router.push("/dashboard");
   }
 

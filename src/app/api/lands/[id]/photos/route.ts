@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth/guards";
 import { handleRouteError } from "@/lib/auth/handle-error";
+import { createImageStoragePath, validateImageUpload } from "@/lib/uploads/images";
 
 const addUrlSchema = z.object({
   url:     z.string().url(),
@@ -53,14 +54,17 @@ export async function POST(
         return NextResponse.json({ error: "No file provided" }, { status: 400 });
       }
 
-      const ext = file.name.split(".").pop() ?? "jpg";
-      const timestamp = Date.now();
-      const path = `lands/${id}/${timestamp}.${ext}`;
+      const image = validateImageUpload(file, { label: "Photo" });
+      if (!image.ok) {
+        return NextResponse.json({ error: image.error }, { status: image.status });
+      }
+
+      const path = createImageStoragePath(`lands/${id}`, image.extension);
       const buffer = Buffer.from(await file.arrayBuffer());
 
       const { error: uploadError } = await supabase.storage
         .from("sphere-media")
-        .upload(path, buffer, { contentType: file.type, upsert: false });
+        .upload(path, buffer, { contentType: image.contentType, upsert: false });
 
       if (uploadError) throw uploadError;
 

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhone, phoneSearchVariants } from "@/lib/phone";
+import { issueProfileAccessToken } from "@/lib/auth/profile-access";
 
 export type LoginProfile = {
   id: string;
@@ -12,6 +13,7 @@ export type LoginProfile = {
   visit_count: number | null;
   lands_visited?: string[] | null;
   parent_email?: string | null;
+  access_token?: string;
 };
 
 export class ParentLoginError extends Error {
@@ -44,6 +46,7 @@ export function toLoginProfile(profile: LoginProfile) {
     current_streak: profile.current_streak ?? 0,
     visit_count: profile.visit_count ?? 0,
     lands_count: (profile.lands_visited ?? []).length,
+    access_token: issueProfileAccessToken(profile.id),
   };
 }
 
