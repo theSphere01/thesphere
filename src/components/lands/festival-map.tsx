@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { LANDS } from "@/lib/constants";
 
 type Land = typeof LANDS[number];
@@ -31,7 +32,7 @@ const MOCK_CHALLENGES: PlayLeagueChallenge[] = [
 //
 // Row 1 (y≈17%): Art · Fashion · Lego · VR          ← creative/expression
 // Row 2 (y≈50%): Gardening · Cooking · Science · Sports ← activity/challenge
-// Row 3 (y≈81%): Nilco · Beauty · Handmade           ← fun/craft
+// Row 3 (y≈74%): Nilco · Beauty · Handmade           ← fun/craft
 //
 const LAND_POSITIONS: Record<string, { x: string; y: string }> = {
   // Row 1 — top (4 lands, evenly spaced across 14%–80%)
@@ -45,9 +46,9 @@ const LAND_POSITIONS: Record<string, { x: string; y: string }> = {
   "science-land":   { x: "57%", y: "50%" },
   "sports-land":    { x: "82%", y: "50%" },
   // Row 3 — bottom (3 lands, centered across 22%–78%)
-  "nilco-zone":     { x: "22%", y: "81%" },
-  "beauty-land":    { x: "50%", y: "81%" },
-  "handmade-land":  { x: "78%", y: "81%" },
+  "nilco-zone":     { x: "22%", y: "74%" },
+  "beauty-land":    { x: "50%", y: "74%" },
+  "handmade-land":  { x: "78%", y: "74%" },
 };
 
 const MOBILE_BOTTOM_ROW_SLUGS = new Set(["nilco-zone", "beauty-land", "handmade-land"]);
@@ -340,25 +341,28 @@ function Sparkle({ x, y, size, delay, dur }: { x: string; y: string; size: numbe
   );
 }
 
-function FestivalPaths() {
+function FestivalPaths({ isMobile }: { isMobile: boolean }) {
   // Paths match the 3-row layout:
   // Row 1: Art(14,17)  Fashion(34,17)  Lego(56,17)  VR(78,17)
   // Row 2: Gardening(11,50)  Cooking(33,50)  Science(57,50)  Sports(82,50)
-  // Row 3: Nilco(22,81)  Beauty(50,81)  Handmade(78,81)
+  // Row 3: Nilco(22,74)  Beauty(50,74)  Handmade(78,74)
+  const topY = isMobile ? 14 : 17;
+  const middleY = isMobile ? 42 : 50;
+  const bottomY = isMobile ? 66 : 74;
   const paths = [
     // Row 1 top horizontal
-    { d: "M 14,17 C 20,15 28,15 34,17 C 40,19 48,15 56,17 C 62,19 70,15 78,17", stroke: "url(#pg1)", sw: 1.6 },
+    { d: `M 14,${topY} C 20,${topY - 2} 28,${topY - 2} 34,${topY} C 40,${topY + 2} 48,${topY - 2} 56,${topY} C 62,${topY + 2} 70,${topY - 2} 78,${topY}`, stroke: "url(#pg1)", sw: 1.6 },
     // Left spine: Art → Gardening → Nilco
-    { d: "M 14,17 C 12,26 11,36 11,50 C 11,62 14,70 22,81",                       stroke: "url(#pg2)", sw: 1.4 },
+    { d: `M 14,${topY} C 12,26 11,34 11,${middleY} C 11,56 14,64 22,${bottomY}`, stroke: "url(#pg2)", sw: 1.4 },
     // Right spine: VR → Sports → Handmade
-    { d: "M 78,17 C 80,26 82,36 82,50 C 82,62 81,70 78,81",                       stroke: "#F48FB1",   sw: 1.4 },
+    { d: `M 78,${topY} C 80,26 82,34 82,${middleY} C 82,56 81,64 78,${bottomY}`, stroke: "#F48FB1", sw: 1.4 },
     // Row 2 middle horizontal
-    { d: "M 11,50 C 18,48 26,52 33,50 C 40,48 50,52 57,50 C 64,48 74,52 82,50",   stroke: "#81C784",   sw: 1.5 },
+    { d: `M 11,${middleY} C 18,${middleY - 2} 26,${middleY + 2} 33,${middleY} C 40,${middleY - 2} 50,${middleY + 2} 57,${middleY} C 64,${middleY - 2} 74,${middleY + 2} 82,${middleY}`, stroke: "#81C784", sw: 1.5 },
     // Row 3 bottom horizontal
-    { d: "M 22,81 C 32,79 40,83 50,81 C 60,79 68,83 78,81",                       stroke: "url(#pg1)", sw: 1.5 },
+    { d: `M 22,${bottomY} C 32,${bottomY - 2} 40,${bottomY + 2} 50,${bottomY} C 60,${bottomY - 2} 68,${bottomY + 2} 78,${bottomY}`, stroke: "url(#pg1)", sw: 1.5 },
     // Cross-connectors (diagonal feel)
-    { d: "M 34,17 C 28,28 20,38 11,50",                                            stroke: "#4FC3F7",   sw: 0.9 },
-    { d: "M 56,17 C 60,28 62,38 57,50",                                            stroke: "#FFF176",   sw: 0.9 },
+    { d: `M 34,${topY} C 28,28 20,36 11,${middleY}`, stroke: "#4FC3F7", sw: 0.9 },
+    { d: `M 56,${topY} C 60,28 62,36 57,${middleY}`, stroke: "#FFF176", sw: 0.9 },
   ];
 
   return (
@@ -587,7 +591,7 @@ export default function FestivalMap({
             })}
 
             {/* Festival pathways */}
-            <FestivalPaths />
+            <FestivalPaths isMobile={isMobile} />
 
             {/* Land blobs */}
             {runtimeLands.map((land, i) => {
@@ -627,7 +631,7 @@ export default function FestivalMap({
             })}
 
             {/* Entrance arch marker */}
-            {!isMobile && (
+            {!isMobile && !compact && (
             <motion.div
               initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 1.0, type: "spring", stiffness: 200, damping: 20 }}
@@ -677,7 +681,7 @@ export default function FestivalMap({
                     boxShadow: "0 0 20px rgba(255,107,71,0.48)",
                   }}
                 >
-                  <span style={{ fontSize: "1.25rem" }}>ðŸŸ</span>
+                  <MapPin size={20} strokeWidth={2.4} color="#fff" aria-hidden="true" />
                 </motion.div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ color: "#D4A843", fontSize: "0.68rem", fontWeight: 900, letterSpacing: "0.12em", textTransform: "uppercase" }}>

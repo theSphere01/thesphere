@@ -51,17 +51,25 @@ export default function CampersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ delta }),
       });
+      const payload = await res.json().catch(() => ({}));
       if (res.ok) {
         setCampers(prev => prev.map(c =>
           c.id === profileId
-            ? { ...c, total_points: Math.max(0, c.total_points + delta), season_points: Math.max(0, c.season_points + delta) }
+            ? {
+                ...c,
+                total_points: payload.data?.total_points ?? c.total_points,
+                season_points: payload.data?.season_points ?? c.season_points,
+              }
             : c
         ));
-        setAdjustMsg(prev => ({ ...prev, [profileId]: `${delta > 0 ? "+" : ""}${delta} pts applied` }));
+        const appliedDelta = Number(payload.applied_delta ?? delta);
+        setAdjustMsg(prev => ({ ...prev, [profileId]: `${appliedDelta > 0 ? "+" : ""}${appliedDelta} pts applied` }));
         setTimeout(() => setAdjustMsg(prev => { const next = { ...prev }; delete next[profileId]; return next; }), 2500);
+      } else {
+        setAdjustMsg(prev => ({ ...prev, [profileId]: payload.error ?? "Could not adjust points." }));
       }
     } catch {
-      // ignore
+      setAdjustMsg(prev => ({ ...prev, [profileId]: "Could not adjust points." }));
     } finally {
       setAdjusting(null);
     }
