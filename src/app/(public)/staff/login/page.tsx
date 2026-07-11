@@ -69,17 +69,19 @@ function StaffLoginForm() {
     setError("");
     setInfo("");
 
-    const supabase = createClient();
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-      redirectTo: `${window.location.origin}/staff/reset-password`,
+    const response = await fetch("/api/auth/staff/password-reset/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: normalizedEmail }),
     });
+    const payload = await response.json().catch(() => ({}));
 
-    if (resetError) {
-      setError(resetError.message.includes("rate limit")
+    if (!response.ok) {
+      setError(response.status === 429
         ? "Too many reset requests. Please wait and try again."
-        : "Could not send the reset email. Please try again.");
+        : payload.error ?? "Could not send the reset email. Please try again.");
     } else {
-      setInfo("If this email is registered, a password reset link has been sent.");
+      setInfo(payload.message ?? "If this email is registered, a password reset link has been sent.");
     }
     setResetting(false);
   }

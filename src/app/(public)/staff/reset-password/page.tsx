@@ -1,44 +1,26 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
-
 export default function StaffResetPasswordPage() {
+  return (
+    <Suspense fallback={<main className="min-h-screen theme-dark" style={{ background: "var(--color-dark)" }} />}>
+      <StaffResetPasswordForm />
+    </Suspense>
+  );
+}
+
+function StaffResetPasswordForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token")?.trim() ?? "";
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [checkingSession, setCheckingSession] = useState(true);
-  const [hasRecoverySession, setHasRecoverySession] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const supabase = createClient();
-    let active = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setHasRecoverySession(Boolean(data.session));
-      setCheckingSession(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
-      if (event === "PASSWORD_RECOVERY" || session) {
-        setHasRecoverySession(true);
-        setCheckingSession(false);
-      }
-    });
-
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
 
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,16 +36,19 @@ export default function StaffResetPasswordPage() {
     }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    const response = await fetch("/api/auth/staff/password-reset/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    });
+    const payload = await response.json().catch(() => ({}));
 
-    if (updateError) {
-      setError(updateError.message || "Could not update the password.");
+    if (!response.ok) {
+      setError(payload.error ?? "Could not update the password.");
       setLoading(false);
       return;
     }
 
-    await supabase.auth.signOut();
     router.replace("/staff/login?password=updated");
     router.refresh();
   }
@@ -79,15 +64,14 @@ export default function StaffResetPasswordPage() {
           </p>
         </div>
 
-        {checkingSession ? (
-          <p role="status" className="text-sm text-white/60">Checking recovery link…</p>
-        ) : hasRecoverySession ? (
+        {token ? (
           <form onSubmit={updatePassword} className="space-y-5">
             <label className="block text-sm font-medium text-white">
               New password
               <input
                 required
                 minLength={8}
+                maxLength={128}
                 type="password"
                 autoComplete="new-password"
                 value={password}
@@ -100,6 +84,7 @@ export default function StaffResetPasswordPage() {
               <input
                 required
                 minLength={8}
+                maxLength={128}
                 type="password"
                 autoComplete="new-password"
                 value={confirmation}

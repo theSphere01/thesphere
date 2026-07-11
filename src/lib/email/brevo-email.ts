@@ -8,6 +8,12 @@ type SendOtpEmailInput = {
   code: string;
 };
 
+type SendPasswordResetEmailInput = {
+  to: string;
+  resetUrl: string;
+  expiresMinutes: number;
+};
+
 type Sender = {
   name: string;
   email: string;
@@ -90,9 +96,18 @@ function buildOtpEmail(code: string) {
   };
 }
 
-export async function sendParentOtpEmail({ to, code }: SendOtpEmailInput) {
+async function sendBrevoEmail({
+  to,
+  subject,
+  textContent,
+  htmlContent,
+}: {
+  to: string;
+  subject: string;
+  textContent: string;
+  htmlContent: string;
+}) {
   const config = getBrevoConfig();
-  const email = buildOtpEmail(code);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), EMAIL_TIMEOUT_MS);
 
@@ -108,9 +123,9 @@ export async function sendParentOtpEmail({ to, code }: SendOtpEmailInput) {
       body: JSON.stringify({
         sender: config.sender,
         to: [{ email: to }],
-        subject: email.subject,
-        textContent: email.textContent,
-        htmlContent: email.htmlContent,
+        subject,
+        textContent,
+        htmlContent,
       }),
     });
 
@@ -121,4 +136,33 @@ export async function sendParentOtpEmail({ to, code }: SendOtpEmailInput) {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function sendParentOtpEmail({ to, code }: SendOtpEmailInput) {
+  const email = buildOtpEmail(code);
+  await sendBrevoEmail({ to, ...email });
+}
+
+export async function sendStaffPasswordResetEmail({
+  to,
+  resetUrl,
+  expiresMinutes,
+}: SendPasswordResetEmailInput) {
+  const safeUrl = escapeHtml(resetUrl);
+  await sendBrevoEmail({
+    to,
+    subject: "Reset your The Sphere staff password",
+    textContent: `Reset your The Sphere staff password: ${resetUrl}\n\nThis link expires in ${expiresMinutes} minutes and can only be used once.`,
+    htmlContent: `
+      <div style="margin:0;padding:32px;background:#151426;font-family:Arial,sans-serif;color:#ffffff;">
+        <div style="max-width:520px;margin:0 auto;background:#211f34;border:1px solid rgba(255,255,255,0.12);border-radius:18px;padding:28px;">
+          <p style="margin:0 0 10px;color:#ff7a45;font-size:13px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;">The Sphere</p>
+          <h1 style="margin:0 0 14px;font-size:28px;line-height:1.15;color:#ffffff;">Reset your staff password</h1>
+          <p style="margin:0 0 22px;color:#c6c1d9;font-size:15px;line-height:1.6;">Use the secure button below to choose a new password.</p>
+          <a href="${safeUrl}" style="display:inline-block;padding:13px 20px;background:#ff6b47;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;">Choose a new password</a>
+          <p style="margin:22px 0 0;color:#918aa8;font-size:13px;line-height:1.6;">This link expires in ${expiresMinutes} minutes and can only be used once. If you did not request it, ignore this email.</p>
+        </div>
+      </div>
+    `,
+  });
 }
