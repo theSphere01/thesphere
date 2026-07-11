@@ -46,7 +46,7 @@ function timeoutResponse() {
 
 function isEmailConfigurationError(error: unknown) {
   if (error instanceof BrevoEmailError) {
-    return error.status === 400 || error.status === 401 || error.status === 403;
+    return error.status === 400 || error.status === 401 || error.status === 403 || error.status === 503;
   }
 
   if (typeof error !== "object" || error === null) return false;
@@ -57,7 +57,8 @@ function isEmailConfigurationError(error: unknown) {
     details.responseCode === 535 ||
     message.includes("authentication failed") ||
     message.includes("unauthorized") ||
-    message.includes("sender")
+    message.includes("sender") ||
+    message.includes("not configured")
   );
 }
 

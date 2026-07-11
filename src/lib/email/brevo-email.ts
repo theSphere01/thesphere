@@ -52,11 +52,11 @@ function getBrevoConfig() {
     : parseSender(process.env.OTP_EMAIL_FROM);
 
   if (!apiKey) {
-    throw new Error("Brevo API key is not configured");
+    throw new BrevoEmailError("Brevo API key is not configured", 503);
   }
 
   if (!sender) {
-    throw new Error("Brevo sender email is not configured");
+    throw new BrevoEmailError("Brevo sender email is not configured", 503);
   }
 
   return { apiKey, sender };
